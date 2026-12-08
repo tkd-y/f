@@ -6,23 +6,28 @@ on:
     - cron: '0 23 * * *' # UTCでの23:00はJSTでの翌8:00
   # GitHubのActionsタブから手動で実行できるようにする
   workflow_dispatch:
-  # 依存関係の変更時のみPRで実行
+  # configs/ が更新されて main にプッシュされた際に自動デプロイを実行
+  push:
+    branches: [ main ]
+    paths:
+      - 'configs/**'
+  # 依存関係の変更時のみPRで実行（ドライラン検証）
   pull_request:
     branches: [ main ]
     paths:
       - 'package*.json'
 
-# 同一ブランチでの同時実行を防止
+# デプロイ中のキャンセルを防ぎつつ同時実行を整理
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'pages' }}
+  cancel-in-progress: false
 
-# 実行ロボットに与える権限を最小限に制限
+# デフォルト権限を読み取り専用に制限
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  update-docs:
+  generate:
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request' || github.actor == 'dependabot[bot]'
 
@@ -42,30 +47,37 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # 4. 生成スクリプトを実行
-      - name: Generate docs
+      # 4. PR時のみ: ドライランで生成チェックを実行（デプロイは行わない）
+      - name: Dry run docs generation (Pull Request only)
+        if: github.event_name == 'pull_request'
         run: npm run generate
 
-      # 5. PR時のみ: 生成されたXMLの差分をログに表示（人間が確認するため）
-      - name: Show changes (Pull Request only)
-        if: github.event_name == 'pull_request'
-        run: git diff docs/
-
-      # 6. 変更内容をコミット & プッシュ (PR以外の場合のみ実行)
-      - name: Commit and push if changed
+      # 5. 本番時: OS一時ディレクトリへXMLを生成
+      - name: Generate docs to temporary directory
         if: github.event_name != 'pull_request'
-        run: |
-          # 実行ロボットの情報を設定
-          git config --local user.name 'github-actions[bot]'
-          git config --local user.email 'github-actions[bot]@users.noreply.github.com'
-          
-          # docsディレクトリの変更をステージング
-          git add docs/
-          
-          # 変更がある場合のみコミット（メッセージは "docs: update generated docs [skip ci]"）とプッシュを実行
-          if ! git diff --staged --quiet; then
-            git commit -m "docs: update generated docs [skip ci]"
-            git push
-          else
-            echo "No changes to commit."
-          fi
+        env:
+          DOCS_OUTPUT_DIR: ${{ runner.temp }}/docs
+        run: npm run generate
+
+      # 6. 本番時: 生成したXML群をPagesアーティファクトとしてアップロード
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/docs
+
+  deploy:
+    needs: generate
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
