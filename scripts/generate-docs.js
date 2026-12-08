@@ -9,7 +9,24 @@ const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, '..');
 
 const configsDir = path.join(projectRoot, 'configs');
-const docsDir = path.join(projectRoot, 'docs');
+
+/**
+ * CLI引数 (--output-dir) または環境変数 (DOCS_OUTPUT_DIR) から出力先ディレクトリを取得する
+ * 未指定の場合は null を返し、ドライランモードとして動作する
+ * @returns {string | null}
+ */
+function getOutputDir() {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i++) {
+    if (args[i].startsWith('--output-dir=')) {
+      return args[i].slice('--output-dir='.length) || null;
+    }
+    if (args[i] === '--output-dir' && args[i + 1]) {
+      return args[i + 1];
+    }
+  }
+  return process.env.DOCS_OUTPUT_DIR || null;
+}
 
 /**
  * 指定されたミリ秒間待機するヘルパー関数
@@ -33,11 +50,14 @@ function isRetryable(error) {
 }
 
 async function generateFeeds() {
-  console.log('Starting docs generation…');
+  const outputDir = getOutputDir();
+  console.log(outputDir ? `Starting docs generation (output: ${outputDir})...` : 'Starting docs generation (dry run)...');
   const failedFiles = []; // 失敗したファイルを記録する配列
 
   try {
-    await fs.mkdir(docsDir, { recursive: true });
+    if (outputDir) {
+      await fs.mkdir(outputDir, { recursive: true });
+    }
     
     const configFiles = await fs.readdir(configsDir);
     const jsonFiles = configFiles.filter(file => file.endsWith('.json'));
@@ -92,10 +112,14 @@ async function generateFeeds() {
 
         // Generate XML using shared builder
         const xml = buildRssXml(domain, url, pageTitle, articles);
-        
-        const feedPath = path.join(docsDir, `${domain}.xml`);
-        await fs.writeFile(feedPath, xml, 'utf8');
-        console.log(`Successfully generated docs: ${feedPath}`);
+
+        if (outputDir) {
+          const feedPath = path.join(outputDir, `${domain}.xml`);
+          await fs.writeFile(feedPath, xml, 'utf8');
+          console.log(`Successfully generated docs: ${feedPath}`);
+        } else {
+          console.log(`[Dry Run] Verified ${domain}.xml (${articles.length} articles)`);
+        }
       } catch (error) {
         // エラーオブジェクトをそのまま出力することでスタックトレースを表示
         console.error(`Error processing ${file}:`, error);
