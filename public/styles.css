@@ -40,6 +40,57 @@ h1 {
   flex: 2;
 }
 
+.preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.preview-header h2 {
+  margin: 0;
+}
+
+.view-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: #606770;
+}
+
+.view-toggle-btn {
+  background: none;
+  border: none;
+  padding: 0.2rem 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #606770;
+  cursor: pointer;
+}
+
+.view-toggle-btn:hover {
+  color: #1c1e21;
+}
+
+.view-toggle-btn.active {
+  color: #1c1e21;
+  font-weight: 700;
+}
+
+.view-toggle-separator {
+  color: #ccc;
+}
+
+.xml-preview {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: #1c1e21;
+}
+
 .input-group {
   margin-bottom: 1rem;
 }

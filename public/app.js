@@ -8,9 +8,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const sampleBtn = document.getElementById('sample-btn');
   const generateBtn = document.getElementById('generate-btn');
+  const viewDefaultBtn = document.getElementById('view-default-btn');
+  const viewXmlBtn = document.getElementById('view-xml-btn');
 
   const samplesContainer = document.getElementById('samples-container');
   const toastContainer = document.getElementById('toast-container');
+
+  let currentViewMode = 'default';
+  let lastSampleData = null;
+
+  // --- View Mode Toggle ---
+  function setViewMode(mode) {
+    currentViewMode = mode;
+    viewDefaultBtn.classList.toggle('active', mode === 'default');
+    viewXmlBtn.classList.toggle('active', mode === 'xml');
+    if (lastSampleData) {
+      renderPreview(lastSampleData);
+    }
+  }
+
+  viewDefaultBtn.addEventListener('click', () => setViewMode('default'));
+  viewXmlBtn.addEventListener('click', () => setViewMode('xml'));
 
   // --- Toast Notification Function ---
   function showMessage(message, type = 'info') {
@@ -54,7 +72,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const data = await response.json();
-      renderSamples(data.samples);
+      lastSampleData = data;
+      renderPreview(data);
 
     } catch (error) {
       showMessage(`Failed to fetch samples: ${error.message}`, 'error');
@@ -79,10 +98,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await response.json();
       showMessage(data.message, 'success');
       clearInputFields(); // Clear input fields on successful generation
-      console.log(`Feed available at: ${window.location.origin}${data.feedPath}`);
 
     } catch (error) {
-       showMessage(`Failed to generate feed: ${error.message}`, 'error');
+       showMessage(`Failed to save configuration: ${error.message}`, 'error');
     }
   });
 
@@ -112,6 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
     linkInput.value = '';
     dateInput.value = '';
     summaryInput.value = '';
+    lastSampleData = null;
     samplesContainer.innerHTML = ''; // Reset sample preview area
   }
   
@@ -123,6 +142,22 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
+  }
+
+  function renderPreview(data) {
+    if (currentViewMode === 'xml') {
+      renderXmlPreview(data.xml);
+      return;
+    }
+    renderSamples(data.samples);
+  }
+
+  function renderXmlPreview(xml) {
+    if (!xml) {
+      samplesContainer.innerHTML = '';
+      return;
+    }
+    samplesContainer.innerHTML = `<pre class="xml-preview"><code>${escapeHTML(xml)}</code></pre>`;
   }
 
   function renderSamples(samples) {
