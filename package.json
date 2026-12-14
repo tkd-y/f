@@ -8,9 +8,8 @@
     "generate": "node scripts/generate-docs.js"
   },
   "dependencies": {
-    "express": "^5.2.1",
     "cheerio": "^1.2.0",
-    "node-fetch": "^3.3.2",
+    "express": "^5.2.1",
     "xmlbuilder2": "^4.0.3"
   }
 }

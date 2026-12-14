@@ -43,9 +43,10 @@ function isRetryable(error) {
   if (error.name === 'AbortError') return true;
   // 2. HTTP 429 (Rate Limit) または 5xx (Server Error)
   if (error.status === 429 || (error.status >= 500 && error.status <= 599)) return true;
-  // 3. ネットワークレベルのエラーコード
+  // 3. ネットワークレベルのエラーコード (標準fetchでは error.cause.code に格納される場合がある)
   const networkErrorCodes = ['ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENOTFOUND'];
-  if (networkErrorCodes.includes(error.code)) return true;
+  const errorCode = error.code || error.cause?.code;
+  if (networkErrorCodes.includes(errorCode)) return true;
   return false;
 }
 
