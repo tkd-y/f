@@ -1,0 +1,12 @@
+{
+  "url": "https://www.hondori.shop/genre/gourmet/",
+  "domain": "hondori-gourmet",
+  "selectors": {
+    "article": "ul > li",
+    "title": "p",
+    "link": "a",
+    "date": "",
+    "summary": "dl"
+  },
+  "maxItems": 26
+}
