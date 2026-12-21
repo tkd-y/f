@@ -1,0 +1,69 @@
+name: Update Docs
+
+on:
+  # 毎日日本時間の午前8時に実行
+  schedule:
+    - cron: '0 23 * * *' # UTCでの23:00はJSTでの翌8:00
+  # GitHubのActionsタブから手動で実行できるようにする
+  workflow_dispatch:
+  # configs/ が更新されて main にプッシュされた際に自動デプロイを実行
+  push:
+    branches: [ main ]
+    paths:
+      - 'configs/**'
+
+# デプロイ中のキャンセルを防ぎつつ同時実行を整理
+concurrency:
+  group: 'pages'
+  cancel-in-progress: false
+
+# デフォルト権限を読み取り専用に制限
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. リポジトリのコードをチェックアウト
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      # 2. Node.js環境をセットアップ（.node-versionファイルと同期）
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.node-version'
+          cache: 'npm'
+
+      # 3. 依存関係をインストール（package-lock.jsonを忠実に再現）
+      - name: Install dependencies
+        run: npm ci
+
+      # 4. OS一時ディレクトリへXMLを生成
+      - name: Generate docs to temporary directory
+        env:
+          DOCS_OUTPUT_DIR: ${{ runner.temp }}/docs
+        run: npm run generate
+
+      # 5. 生成したXML群をPagesアーティファクトとしてアップロード
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/docs
+
+  deploy:
+    needs: generate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
